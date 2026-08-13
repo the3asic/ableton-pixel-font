@@ -11,6 +11,7 @@ Fusion Pixel 12px M zh_hans (v2025.12.25, unitsPerEm=1200)
   ② 对齐官方垂直度量     (2026-05-15, 官方值 × 1.2)
   ③ 基线上移 26 单位     (2026-06-02, 视觉对齐微调)
   ④ 光学放大 ~4.3%      (2026-06-02, unitsPerEm 1200→1150)
+  ⑤ 补 U+2044 分数斜杠  (Ableton 拍号中的 4⁄4)
   │
   └→ fonts/ 里的 4 个文件(= 我 Live 12.4.1 实际在用的版本)
 ```
@@ -58,6 +59,15 @@ ascent 1128→1102,descent -312→-338;sTypoAscender 900→874,sTypoDescender -3
 
 12px 点阵在 Live 里略小。trick:**只把 unitsPerEm 从 1200 降到 1150,字形轮廓和字宽(hmtx)完全不动**——字形相对 em 变大,渲染时字和字间距同步放大 1200/1150 ≈ 4.3%;同时把③的垂直度量 ×(1150/1200) 缩回去,保持行高物理尺寸不变(这就是最终值:ascent 1056、descent -324、typoAsc 838、typoDesc -312、typoGap 230)。
 
+## ⑤ 补 Ableton 拍号的分数斜杠
+
+Ableton 的拍号用 U+2044 `⁄` (FRACTION SLASH),不是键盘上的 U+002F `/`。源字只有 U+002F,所以 `4⁄4` 中间会留白。在所有 Unicode cmap 表中把 U+2044 指向现有 U+002F 点阵字形;不复制轮廓,也不改字宽。已生成的四个字体可直接用:
+
+```bash
+python3 -m pip install fonttools
+python3 scripts/add_fraction_slash.py
+```
+
 ## 度量演化总表(以 AbletonSans-Light 为例,四个文件相同)
 
 | | upm | hhea asc/desc | typoAsc/Desc/Gap | winAsc/Desc |
@@ -70,15 +80,15 @@ ascent 1128→1102,descent -312→-338;sTypoAscender 900→874,sTypoDescender -3
 最终文件 sha256(`fonts/` 内):
 
 ```
-969dee92481699926fe95ed1c7899b47e07ea1f955b3cada58c16ae8b07d0215  AbletonSans-Light.ttf
-3f34731269f291a7681872c604e06c8a3d45f8975bd20bf8ff72098f89f2fbf7  AbletonSansSmall-Bold.ttf
-ae8a931980a49faa2ff63819420825eed54f63b348c828a859e5f34afe1fe544  AbletonSansSmall-Regular.ttf
-57a0345666cd98cac9262a9ac9af66e520bbec04939934ed9545b35cd1162311  AbletonSansSmall-RegularItalic.ttf
+ba26f384f4bcce1097b9689e5124822ea308b0d31b82d87cb2ebdb5280841942  AbletonSans-Light.ttf
+543d65998bf4b8b874dc6c3ef8bc6e3f2ed865895150cd1354ae0ab5f15b2d15  AbletonSansSmall-Bold.ttf
+68d452bed66c85ef667648d53342d1de9d96ee5a8bb202cc02ca630c86e0eb0f  AbletonSansSmall-Regular.ttf
+3ca4afac57003bf7a8d6276797a13c1803beeab02cf214647706487146a26f8f  AbletonSansSmall-RegularItalic.ttf
 ```
 
 ## 一步复现
 
-从源字体直接产出最终度量(把①-④合成一步,不需要官方字体文件):
+从源字体直接产出最终度量(把①-⑤合成一步,不需要官方字体文件):
 
 ```python
 from fontTools.ttLib import TTFont
@@ -105,6 +115,9 @@ for fname, fam, sub in TARGETS:
     o = f["OS/2"]
     o.sTypoAscender, o.sTypoDescender, o.sTypoLineGap = 838, -312, 230
     o.usWinAscent, o.usWinDescent = 1056, 324
+    for cmap in f["cmap"].tables:
+        if cmap.isUnicode() and 0x002F in cmap.cmap:
+            cmap.cmap[0x2044] = cmap.cmap[0x002F]  # Ableton time signature slash
     f.save(fname)
     print("ok", fname)
 ```
